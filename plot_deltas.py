@@ -172,3 +172,51 @@ out2c = os.path.join(HERE, "plot_perlayer_l2norm_by_block_ft_base.png")
 plt.savefig(out2c, dpi=150, bbox_inches="tight")
 print(f"Saved: {out2c}")
 plt.close()
+
+
+# ── Figure 2d: per-component-type L2 norm across all transformer layers ───────
+# Group by component name (strip "model.layers.{idx}." prefix)
+component_groups = {}  # component_name -> {layer_idx: param_name}
+for name in param_names:
+    m = layer_pattern.match(name)
+    if m:
+        layer_idx = int(m.group(1))
+        component = m.group(2)
+        component_groups.setdefault(component, {})[layer_idx] = name
+
+n_components = len(component_groups)
+ncols = 4
+nrows = (n_components + ncols - 1) // ncols
+
+fig, axes = plt.subplots(nrows, ncols, figsize=(ncols * 5, nrows * 2.5))
+fig.suptitle("Per-component L2 norm across transformer layers", fontsize=13)
+axes_flat = axes.flat
+
+for ax_idx, component in enumerate(sorted(component_groups.keys())):
+    layer_map = component_groups[component]
+    layer_indices = sorted(layer_map.keys())
+    ax = axes_flat[ax_idx]
+
+    # shape: (3 deltas, n_layers)
+    sub = np.array([
+        [layer_norms[label][layer_map[li]] for li in layer_indices]
+        for label in DELTA_FILES
+    ])
+
+    im = ax.imshow(sub, aspect="auto", cmap="viridis")
+    plt.colorbar(im, ax=ax, label="L2 norm")
+    ax.set_title(component, fontsize=7)
+    ax.set_yticks(range(len(DELTA_FILES)))
+    ax.set_yticklabels(list(DELTA_FILES.keys()), fontsize=6)
+    ax.set_xticks(range(len(layer_indices)))
+    ax.set_xticklabels(layer_indices, fontsize=6)
+    ax.set_xlabel("Layer index", fontsize=6)
+
+for idx in range(n_components, nrows * ncols):
+    axes_flat[idx].set_visible(False)
+
+plt.tight_layout()
+out2d = os.path.join(HERE, "plot_bycomponent_l2norm.png")
+plt.savefig(out2d, dpi=150, bbox_inches="tight")
+print(f"Saved: {out2d}")
+plt.close()
